@@ -139,6 +139,77 @@ def generate_stars_html(score: int) -> str:
     return f'<span class="stars" title="相关性评分：{score}/5">{filled}{empty}</span>'
 
 # 🔧 修改 生成论文行：标题无虚线，总结列只用 icon
+def generate_trend_chart(date_papers: Dict, days: int = 30) -> str:
+    """生成最近一个月每日发文数量的宽幅条形趋势图（内联 SVG，无外部依赖）"""
+    valid = sorted(
+        d for d in date_papers
+        if date_papers[d] and re.fullmatch(r"\d{4}-\d{2}-\d{2}", d)
+    )
+    if not valid:
+        return ""
+
+    end = datetime.strptime(valid[-1], "%Y-%m-%d")
+    start = end - timedelta(days=days - 1)
+    counts = []
+    for i in range(days):
+        day = (start + timedelta(days=i)).strftime("%Y-%m-%d")
+        counts.append((day, len(date_papers.get(day, []))))
+
+    max_count = max(c for _, c in counts) or 1
+    W, H = 1200, 250
+    pad_l, pad_r, pad_t, pad_b = 46, 16, 42, 46
+    plot_w = W - pad_l - pad_r
+    plot_h = H - pad_t - pad_b
+    n = len(counts)
+    slot = plot_w / n
+    bar_w = slot * 0.62
+
+    parts = [
+        f'<svg viewBox="0 0 {W} {H}" width="100%" xmlns="http://www.w3.org/2000/svg" '
+        f'role="img" aria-label="最近一个月每日发文数量趋势图" style="display:block">',
+        f'<text x="{pad_l}" y="24" font-size="15" font-weight="bold" fill="#333">'
+        f'📈 最近一个月 arXiv cs.RO 每日发文数量（{start.strftime("%Y-%m-%d")} ~ {end.strftime("%Y-%m-%d")}）</text>',
+    ]
+
+    for g in range(5):
+        gy = pad_t + plot_h - plot_h * g / 4
+        gv = round(max_count * g / 4)
+        parts.append(
+            f'<line x1="{pad_l}" y1="{gy:.1f}" x2="{W - pad_r}" y2="{gy:.1f}" '
+            f'stroke="#e8e8e8" stroke-width="1"/>'
+            f'<text x="{pad_l - 6}" y="{gy + 4:.1f}" font-size="10" fill="#999" '
+            f'text-anchor="end">{gv}</text>'
+        )
+
+    latest_day = valid[-1]
+    for i, (day, c) in enumerate(counts):
+        cx = pad_l + i * slot + slot / 2
+        if c > 0:
+            bh = plot_h * c / max_count
+            by = pad_t + plot_h - bh
+            color = "#ff7043" if day == latest_day else "#4a6cf7"
+            parts.append(
+                f'<rect x="{cx - bar_w / 2:.1f}" y="{by:.1f}" width="{bar_w:.1f}" '
+                f'height="{bh:.1f}" rx="2" fill="{color}">'
+                f'<title>{day}：{c} 篇</title></rect>'
+                f'<text x="{cx:.1f}" y="{by - 5:.1f}" font-size="10" fill="#555" '
+                f'text-anchor="middle">{c}</text>'
+            )
+        label_color = "#ff7043" if day == latest_day else "#999"
+        parts.append(
+            f'<text x="{cx:.1f}" y="{pad_t + plot_h + 18}" font-size="9.5" '
+            f'fill="{label_color}" text-anchor="middle">{day[5:]}</text>'
+        )
+
+    parts.append("</svg>")
+    return (
+        '<div class="trend-chart" style="background:#fff;border-radius:12px;'
+        'padding:14px 16px;margin:0 0 18px;box-shadow:0 2px 8px rgba(0,0,0,0.06)">'
+        + "".join(parts)
+        + "</div>"
+    )
+
+
 def generate_paper_row(paper: Dict) -> str:
     """生成单篇论文的表格行 HTML"""
     title = html_escape(paper.get("title", "未知标题"))
@@ -342,6 +413,7 @@ def json_to_html(json_path: str, output_path: str, template_path: str) -> bool:
     replacements = {
         "total_papers": str(total_papers),
         "nav_links": nav_links_html,
+        "trend_chart": generate_trend_chart(date_papers),
         "date_sections": "\n".join(date_sections_html),
         "latest_anchor_id": f"date-{latest_date.replace('-', '')}" if latest_date else ""
     }

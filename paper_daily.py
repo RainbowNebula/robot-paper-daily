@@ -862,7 +862,7 @@ def json_to_markdown(json_path: str, md_path: str) -> None:
 
             score = effective_score(paper)
             score_html = (
-                "★" * score + "☆" * (5 - score)
+                "★" * score
                 if 1 <= score <= 5 else "-"
             )
 
