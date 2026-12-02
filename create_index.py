@@ -150,10 +150,13 @@ def generate_trend_chart(date_papers: Dict, days: int = 30) -> str:
 
     end = datetime.strptime(valid[-1], "%Y-%m-%d")
     start = end - timedelta(days=days - 1)
-    counts = []
-    for i in range(days):
-        day = (start + timedelta(days=i)).strftime("%Y-%m-%d")
-        counts.append((day, len(date_papers.get(day, []))))
+    counts = [
+        (d, len(date_papers[d]))
+        for d in valid
+        if start <= datetime.strptime(d, "%Y-%m-%d") <= end
+    ]
+    if not counts:
+        return ""
 
     max_count = max(c for _, c in counts) or 1
     W, H = 1200, 250
@@ -184,17 +187,16 @@ def generate_trend_chart(date_papers: Dict, days: int = 30) -> str:
     latest_day = valid[-1]
     for i, (day, c) in enumerate(counts):
         cx = pad_l + i * slot + slot / 2
-        if c > 0:
-            bh = plot_h * c / max_count
-            by = pad_t + plot_h - bh
-            color = "#ff7043" if day == latest_day else "#4a6cf7"
-            parts.append(
-                f'<rect x="{cx - bar_w / 2:.1f}" y="{by:.1f}" width="{bar_w:.1f}" '
-                f'height="{bh:.1f}" rx="2" fill="{color}">'
-                f'<title>{day}：{c} 篇</title></rect>'
-                f'<text x="{cx:.1f}" y="{by - 5:.1f}" font-size="10" fill="#555" '
-                f'text-anchor="middle">{c}</text>'
-            )
+        bh = plot_h * c / max_count
+        by = pad_t + plot_h - bh
+        color = "#ff7043" if day == latest_day else "#4a6cf7"
+        parts.append(
+            f'<rect x="{cx - bar_w / 2:.1f}" y="{by:.1f}" width="{bar_w:.1f}" '
+            f'height="{bh:.1f}" rx="2" fill="{color}">'
+            f'<title>{day}：{c} 篇</title></rect>'
+            f'<text x="{cx:.1f}" y="{by - 5:.1f}" font-size="10" fill="#555" '
+            f'text-anchor="middle">{c}</text>'
+        )
         label_color = "#ff7043" if day == latest_day else "#999"
         parts.append(
             f'<text x="{cx:.1f}" y="{pad_t + plot_h + 18}" font-size="9.5" '
